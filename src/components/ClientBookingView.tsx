@@ -250,7 +250,7 @@ export const ClientBookingView: React.FC<ClientBookingViewProps> = ({
 
               {/* Subheadline in clean sans */}
               <p className="text-[#E3EEE7] text-sm sm:text-base font-normal leading-relaxed mb-6 sm:mb-7 max-w-xl font-sans">
-                Specialist photographers and videographers for your shoot category, with real-time calendars. Pick your expert and book their dates.
+                Specialist photographers and videographers for your shoot category, with their real time calendars. Choose your expert and book their dates.
               </p>
 
               {/* Search / Filter Bar Card */}
