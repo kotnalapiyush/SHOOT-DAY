@@ -88,6 +88,8 @@ const AVAILABLE_SPECIALTIES: ShootType[] = [
   'Other / Custom',
 ];
 
+const MAX_SPECIALTIES = 4;
+
 export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps> = ({
   isOpen,
   onClose,
@@ -146,6 +148,7 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
   // Selection Bar State
   const [isCategoryBarOpen, setIsCategoryBarOpen] = useState(false);
   const [categorySearchQuery, setCategorySearchQuery] = useState('');
+  const [categoryLimitMsg, setCategoryLimitMsg] = useState<string | null>(null);
   const categoryBarRef = useRef<HTMLDivElement>(null);
   const [showOtherCustomInput, setShowOtherCustomInput] = useState(false);
   const [otherCustomInputValue, setOtherCustomInputValue] = useState('');
@@ -240,6 +243,7 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
       setReplaceUrlInput('');
       setIsCategoryBarOpen(false);
       setCategorySearchQuery('');
+      setCategoryLimitMsg(null);
       setShowOtherCustomInput(false);
       setOtherCustomInputValue('');
       setLastDeletedPhoto(null);
@@ -253,9 +257,13 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
 
   if (!isOpen) return null;
 
-  // Toggle a category specialty from the selection bar
+  // Toggle a category specialty from the selection bar (max 4 categories)
   const toggleSpecialty = (spec: string) => {
     if (spec === 'Other / Custom') {
+      if (!showOtherCustomInput && specialties.length >= MAX_SPECIALTIES) {
+        setCategoryLimitMsg(`You can choose up to ${MAX_SPECIALTIES} categories you're best at. Remove one to add another.`);
+        return;
+      }
       setShowOtherCustomInput((prev) => !prev);
       setTimeout(() => {
         otherCustomInputRef.current?.focus();
@@ -266,12 +274,18 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
     let nextSpecs: string[];
     if (specialties.includes(spec)) {
       if (specialties.length <= 1) {
-        alert('Please keep at least one specialization category selected.');
+        setCategoryLimitMsg('Please keep at least one specialization category selected.');
         return;
       }
       nextSpecs = specialties.filter((s) => s !== spec);
+      setCategoryLimitMsg(null);
     } else {
+      if (specialties.length >= MAX_SPECIALTIES) {
+        setCategoryLimitMsg(`You can choose up to ${MAX_SPECIALTIES} categories you're best at. Remove one to pick another.`);
+        return;
+      }
       nextSpecs = [...specialties, spec];
+      setCategoryLimitMsg(null);
       // Ensure the new category has photos and videos initialized
       if (!categoryGalleries[spec]) {
         setCategoryGalleries((prev) => ({
@@ -293,15 +307,24 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
     }
   };
 
-  // Add custom shoot specialization (unifies Other and Custom into one seamless action)
+  // Add custom shoot specialization (unifies Other and Custom into one seamless action, max 4 total)
   const handleAddCustomShoot = (customName?: string) => {
     const raw = customName !== undefined ? customName : otherCustomInputValue;
     const trimmed = raw.trim();
     if (!trimmed) return;
 
-    if (!specialties.includes(trimmed)) {
+    const alreadySelected = specialties.some(
+      (s) => s.toLowerCase() === trimmed.toLowerCase()
+    );
+
+    if (!alreadySelected) {
+      if (specialties.length >= MAX_SPECIALTIES) {
+        setCategoryLimitMsg(`You can choose up to ${MAX_SPECIALTIES} categories you're best at. Remove one to add "${trimmed}".`);
+        return;
+      }
       const nextSpecs = [...specialties, trimmed];
       setSpecialties(nextSpecs);
+      setCategoryLimitMsg(null);
       if (!categoryGalleries[trimmed]) {
         setCategoryGalleries((prev) => ({
           ...prev,
@@ -332,11 +355,12 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
   // Remove a specialty category chip
   const handleRemoveSpecialty = (catToRemove: string) => {
     if (specialties.length <= 1) {
-      alert('Please keep at least one specialization category.');
+      setCategoryLimitMsg('Please keep at least one specialization category.');
       return;
     }
     const nextSpecs = specialties.filter((s) => s !== catToRemove);
     setSpecialties(nextSpecs);
+    setCategoryLimitMsg(null);
     if (activeCategoryTab === catToRemove) {
       setActiveCategoryTab(nextSpecs[0] || 'Commercial Shoot');
     }
@@ -792,6 +816,14 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (specialties.length > MAX_SPECIALTIES) {
+      setActiveTab('showcase');
+      setCategoryLimitMsg(
+        `Please select at most ${MAX_SPECIALTIES} categories you're best at. Remove ${specialties.length - MAX_SPECIALTIES} more before saving.`
+      );
+      return;
+    }
+
     const passwordWillChange = Boolean(newPassword && newPassword.trim().length >= 4);
     const finalPassword = passwordWillChange ? newPassword.trim() : photographer.loginPassword;
 
@@ -804,7 +836,7 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
       email: email.trim() || photographer.email,
       experienceYears: parseInt(experienceYears, 10) || photographer.experienceYears,
       bio: bio.trim() || photographer.bio,
-      specialties: specialties.length > 0 ? specialties : photographer.specialties,
+      specialties: specialties.length > 0 ? specialties.slice(0, MAX_SPECIALTIES) : photographer.specialties.slice(0, MAX_SPECIALTIES),
       avatarUrl: avatarUrl.trim() || photographer.avatarUrl,
       categoryGalleries,
       categoryVideos,
@@ -1061,18 +1093,40 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
             <div className="space-y-6">
               {/* Category Selection Bar */}
               <div className="p-4 sm:p-5 rounded-2xl bg-[#F6F3EC] border border-[#E3EEE7] space-y-3.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-bold text-[#33684C] flex items-center gap-1.5">
                     <Layers className="w-4 h-4 text-[#FFDF70]" />
                     <span>Specialization Category Selection Bar</span>
                   </label>
-                  <span className="text-[11px] font-bold text-[#33684C] bg-[#E3EEE7] px-2.5 py-0.5 rounded-full border border-[#E3EEE7]">
-                    {specialties.length} active
+                  <span
+                    className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                      specialties.length > MAX_SPECIALTIES
+                        ? 'text-rose-700 bg-rose-50 border-rose-200'
+                        : specialties.length === MAX_SPECIALTIES
+                        ? 'text-[#12201A] bg-[#FFDF70] border-[#FFDF70]'
+                        : 'text-[#33684C] bg-[#E3EEE7] border-[#E3EEE7]'
+                    }`}
+                  >
+                    {specialties.length} / {MAX_SPECIALTIES} active
                   </span>
                 </div>
                 <p className="text-[11px] text-[#5C6E5E]">
-                  Choose your shoot categories or type custom shoots in the selection bar below. Other and Custom are seamlessly unified.
+                  Choose up to <strong className="text-[#33684C]">{MAX_SPECIALTIES} shoot categories</strong> you're best at, or type a custom shoot in the bar below.
                 </p>
+
+                {(specialties.length > MAX_SPECIALTIES || categoryLimitMsg) && (
+                  <div
+                    className={`px-3 py-2 rounded-xl text-[11px] font-semibold border ${
+                      specialties.length > MAX_SPECIALTIES
+                        ? 'bg-rose-50 border-rose-200 text-rose-700'
+                        : 'bg-[#FFF3C4] border-[#FFDF70] text-[#12201A]'
+                    }`}
+                  >
+                    {specialties.length > MAX_SPECIALTIES
+                      ? `You currently have ${specialties.length} categories selected. Please remove ${specialties.length - MAX_SPECIALTIES} to keep your top ${MAX_SPECIALTIES} categories before saving.`
+                      : categoryLimitMsg}
+                  </div>
+                )}
 
                 {/* Combobox Selection Bar */}
                 <div ref={categoryBarRef} className="relative">
@@ -1146,7 +1200,13 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
                           }
                         }
                       }}
-                      placeholder={specialties.length === 0 ? "Select categories or type custom shoot..." : "+ Add shoot category..."}
+                      placeholder={
+                        specialties.length >= MAX_SPECIALTIES
+                          ? `Max ${MAX_SPECIALTIES} selected — remove one to add`
+                          : specialties.length === 0
+                          ? `Select up to ${MAX_SPECIALTIES} categories or type custom shoot...`
+                          : '+ Add shoot category...'
+                      }
                       className="min-w-[130px] flex-1 text-xs font-medium text-[#33684C] placeholder-[#5C6E5E]/70 bg-transparent focus:outline-none py-1"
                     />
 
@@ -1163,8 +1223,14 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
                           <X className="w-3.5 h-3.5" />
                         </button>
                       )}
-                      <span className="text-[10px] font-bold text-[#33684C] bg-[#E3EEE7] px-2 py-0.5 rounded-full border border-[#E3EEE7] shrink-0">
-                        {specialties.length} active
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
+                          specialties.length > MAX_SPECIALTIES
+                            ? 'text-rose-700 bg-rose-50 border-rose-200'
+                            : 'text-[#33684C] bg-[#E3EEE7] border-[#E3EEE7]'
+                        }`}
+                      >
+                        {specialties.length}/{MAX_SPECIALTIES} active
                       </span>
                       <ChevronDown
                         className={`w-4 h-4 text-[#5C6E5E] transition-transform duration-200 ${
@@ -1181,10 +1247,14 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
                       <div className="flex items-center justify-between pb-2 border-b border-[#E3EEE7]">
                         <div className="flex items-center gap-1.5">
                           <Layers className="w-3.5 h-3.5 text-[#FFDF70]" />
-                          <span className="text-xs font-bold text-[#33684C]">Select Shoot Categories</span>
+                          <span className="text-xs font-bold text-[#33684C]">Select Up to {MAX_SPECIALTIES} Shoot Categories</span>
                         </div>
-                        <span className="text-[11px] font-semibold text-[#5C6E5E]">
-                          {specialties.length} selected
+                        <span
+                          className={`text-[11px] font-semibold ${
+                            specialties.length > MAX_SPECIALTIES ? 'text-rose-600 font-bold' : 'text-[#5C6E5E]'
+                          }`}
+                        >
+                          {specialties.length} / {MAX_SPECIALTIES} selected
                         </span>
                       </div>
 
@@ -1198,15 +1268,20 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
                         ) && (
                           <button
                             type="button"
+                            disabled={specialties.length >= MAX_SPECIALTIES}
                             onClick={() => handleAddCustomShoot(categorySearchQuery)}
-                            className="w-full text-left p-2.5 rounded-xl bg-[#E3EEE7] hover:bg-[#d5e6dc] text-[#33684C] text-xs font-bold transition flex items-center justify-between border border-[#33684C]/20 cursor-pointer shadow-xs"
+                            className={`w-full text-left p-2.5 rounded-xl text-xs font-bold transition flex items-center justify-between border shadow-xs ${
+                              specialties.length >= MAX_SPECIALTIES
+                                ? 'bg-stone-100 text-[#5C6E5E] border-stone-200 opacity-60 cursor-not-allowed'
+                                : 'bg-[#E3EEE7] hover:bg-[#d5e6dc] text-[#33684C] border-[#33684C]/20 cursor-pointer'
+                            }`}
                           >
                             <span className="flex items-center gap-2">
                               <Sparkles className="w-3.5 h-3.5 text-[#FFDF70]" />
                               <span>Add Custom Shoot: "{categorySearchQuery.trim()}"</span>
                             </span>
                             <span className="text-[10px] bg-[#33684C] text-white px-2 py-0.5 rounded-md font-semibold">
-                              Add & Open
+                              {specialties.length >= MAX_SPECIALTIES ? `Max ${MAX_SPECIALTIES}` : 'Add & Open'}
                             </span>
                           </button>
                         )}
@@ -1224,12 +1299,18 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
                           )
                           .map((spec) => {
                             const isSelected = specialties.includes(spec);
+                            const isDisabledByLimit = !isSelected && specialties.length >= MAX_SPECIALTIES;
                             return (
                               <button
                                 key={spec}
                                 type="button"
+                                disabled={isDisabledByLimit}
                                 onClick={() => toggleSpecialty(spec)}
-                                className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-between cursor-pointer hover:bg-[#F6F3EC] text-[#33684C]"
+                                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-between ${
+                                  isDisabledByLimit
+                                    ? 'opacity-45 cursor-not-allowed text-[#5C6E5E]'
+                                    : 'cursor-pointer hover:bg-[#F6F3EC] text-[#33684C]'
+                                }`}
                               >
                                 <div className="flex items-center gap-2">
                                   <div
@@ -1241,11 +1322,13 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
                                   >
                                     {isSelected && <Check className="w-3 h-3 stroke-3" />}
                                   </div>
-                                  <span className={isSelected ? 'font-bold text-[#33684C]' : 'text-[#33684C]'}>{spec}</span>
+                                  <span className={isSelected ? 'font-bold text-[#33684C]' : isDisabledByLimit ? 'text-[#5C6E5E]' : 'text-[#33684C]'}>{spec}</span>
                                 </div>
-                                {isSelected && (
-                                  <span className="text-[10px] font-bold text-[#FFDF70]">Selected</span>
-                                )}
+                                {isSelected ? (
+                                  <span className="text-[10px] font-bold text-[#33684C]">Selected</span>
+                                ) : isDisabledByLimit ? (
+                                  <span className="text-[10px] font-medium text-[#5C6E5E]">Max {MAX_SPECIALTIES}</span>
+                                ) : null}
                               </button>
                             );
                           })}
@@ -1260,17 +1343,24 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
                         {!showOtherCustomInput ? (
                           <button
                             type="button"
+                            disabled={specialties.length >= MAX_SPECIALTIES}
                             onClick={() => {
                               setShowOtherCustomInput(true);
                               setTimeout(() => otherCustomInputRef.current?.focus(), 50);
                             }}
-                            className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-[#33684C] hover:bg-[#F6F3EC] transition flex items-center justify-between cursor-pointer group"
+                            className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-between group ${
+                              specialties.length >= MAX_SPECIALTIES
+                                ? 'text-[#5C6E5E] opacity-50 cursor-not-allowed'
+                                : 'text-[#33684C] hover:bg-[#F6F3EC] cursor-pointer'
+                            }`}
                           >
                             <span className="flex items-center gap-2">
                               <Plus className="w-3.5 h-3.5 text-[#FFDF70] group-hover:scale-110 transition" />
                               <span>+ Add Custom Shoot Type</span>
                             </span>
-                            <span className="text-[10px] text-[#5C6E5E]">Specify custom name</span>
+                            <span className="text-[10px] text-[#5C6E5E]">
+                              {specialties.length >= MAX_SPECIALTIES ? `Remove one first (max ${MAX_SPECIALTIES})` : 'Specify custom name'}
+                            </span>
                           </button>
                         ) : (
                           <div className="p-2.5 bg-[#F6F3EC] rounded-xl border border-[#E3EEE7] space-y-2 mt-1">
@@ -1305,7 +1395,7 @@ export const PhotographerSelfEditModal: React.FC<PhotographerSelfEditModalProps>
                               <button
                                 type="button"
                                 onClick={() => handleAddCustomShoot()}
-                                disabled={!otherCustomInputValue.trim()}
+                                disabled={!otherCustomInputValue.trim() || specialties.length >= MAX_SPECIALTIES}
                                 className="px-3 py-1.5 bg-[#33684C] hover:bg-[#1F4331] disabled:opacity-40 text-white text-xs font-bold rounded-lg transition cursor-pointer shrink-0"
                               >
                                 Add

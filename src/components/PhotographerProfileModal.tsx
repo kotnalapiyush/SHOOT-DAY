@@ -151,10 +151,13 @@ export const PhotographerProfileModal: React.FC<PhotographerProfileModalProps> =
 
   if (!isOpen) return null;
 
+  const MAX_SPECIALTIES = 4;
+
   const toggleSpecialty = (spec: string) => {
     if (specialties.includes(spec)) {
       setSpecialties(specialties.filter((s) => s !== spec));
     } else {
+      if (specialties.length >= MAX_SPECIALTIES) return;
       setSpecialties([...specialties, spec]);
     }
   };
@@ -162,7 +165,8 @@ export const PhotographerProfileModal: React.FC<PhotographerProfileModalProps> =
   const handleAddCustomSpecialty = () => {
     const trimmed = customSpecialtyInput.trim();
     if (!trimmed) return;
-    if (!specialties.includes(trimmed)) {
+    if (specialties.length >= MAX_SPECIALTIES) return;
+    if (!specialties.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
       setSpecialties([...specialties, trimmed]);
     }
     setCustomSpecialtyInput('');
@@ -185,6 +189,7 @@ export const PhotographerProfileModal: React.FC<PhotographerProfileModalProps> =
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    if (specialties.length > MAX_SPECIALTIES) return;
 
     const finalCity = isCustomCity ? (customCityInput.trim() || 'Custom City') : city;
     const isNew = !photographerToEdit;
@@ -209,7 +214,7 @@ export const PhotographerProfileModal: React.FC<PhotographerProfileModalProps> =
       holdReason: holdReason.trim(),
       experienceYears: parseInt(experienceYears, 10) || 5,
       bio: bio.trim() || 'Specializing in cinematic storytelling and commercial shoots.',
-      specialties: specialties.length > 0 ? (specialties as ShootType[]) : ['Commercial Shoot'],
+      specialties: specialties.length > 0 ? (specialties.slice(0, MAX_SPECIALTIES) as ShootType[]) : ['Commercial Shoot'],
       avatarColor: photographerToEdit?.avatarColor || avatarColor,
       avatarUrl: avatarUrl.trim() || photographerToEdit?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80',
       categoryGalleries: photographerToEdit?.categoryGalleries,
@@ -547,11 +552,28 @@ export const PhotographerProfileModal: React.FC<PhotographerProfileModalProps> =
             )}
           </div>
 
-          {/* Specialties Selection: Multi-select Dropdown + Manual Putting Option */}
+          {/* Specialties Selection: Multi-select Dropdown + Manual Putting Option (Max 4) */}
           <div>
-            <label className="block text-xs font-semibold text-[#12201A] mb-1.5 uppercase tracking-wide">
-              Photography Genres & Commercial Specialties
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-semibold text-[#12201A] uppercase tracking-wide">
+                Photography Genres & Commercial Specialties (Max {MAX_SPECIALTIES})
+              </label>
+              <span
+                className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                  specialties.length > MAX_SPECIALTIES
+                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                    : 'bg-[#E3EEE7] text-[#33684C]'
+                }`}
+              >
+                {specialties.length} / {MAX_SPECIALTIES}
+              </span>
+            </div>
+
+            {specialties.length > MAX_SPECIALTIES && (
+              <div className="mb-2 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold">
+                Please remove {specialties.length - MAX_SPECIALTIES} {specialties.length - MAX_SPECIALTIES === 1 ? 'category' : 'categories'} so at most {MAX_SPECIALTIES} specialties are selected before saving.
+              </div>
+            )}
 
             {/* Dropdown button for multi-select */}
             <div className="relative mb-2">
@@ -563,8 +585,8 @@ export const PhotographerProfileModal: React.FC<PhotographerProfileModalProps> =
               >
                 <span>
                   {specialties.length > 0
-                    ? `Selected Genres (${specialties.length} chosen)`
-                    : 'Select photography genres...'}
+                    ? `Selected Genres (${specialties.length} / ${MAX_SPECIALTIES} chosen)`
+                    : `Select up to ${MAX_SPECIALTIES} photography genres...`}
                 </span>
                 <ChevronDown
                   className={`w-4 h-4 text-[#5C6E5E] transition-transform ${
@@ -576,21 +598,26 @@ export const PhotographerProfileModal: React.FC<PhotographerProfileModalProps> =
               {/* Dropdown Menu with Multi-select Checkboxes */}
               {isSpecialtiesDropdownOpen && (
                 <div className="absolute top-full left-0 right-0 mt-1.5 bg-white border border-[#E3EEE7] rounded-2xl shadow-xl p-3 z-30 max-h-56 overflow-y-auto space-y-1 animate-in fade-in zoom-in-95 duration-150">
-                  <div className="text-[11px] font-bold text-[#5C6E5E] uppercase tracking-wider px-1 pb-1 border-b border-[#E3EEE7]">
-                    Select multiple specialties:
+                  <div className="text-[11px] font-bold text-[#5C6E5E] uppercase tracking-wider px-1 pb-1 border-b border-[#E3EEE7] flex items-center justify-between">
+                    <span>Select up to {MAX_SPECIALTIES} specialties:</span>
+                    <span>{specialties.length}/{MAX_SPECIALTIES}</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 pt-1">
                     {Array.from(new Set([...AVAILABLE_SPECIALTIES, ...specialties])).map((spec) => {
                       const isSelected = specialties.includes(spec);
+                      const isDisabledByLimit = !isSelected && specialties.length >= MAX_SPECIALTIES;
                       return (
                         <button
                           key={spec}
                           type="button"
+                          disabled={isDisabledByLimit}
                           onClick={() => toggleSpecialty(spec)}
-                          className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left transition w-full cursor-pointer ${
+                          className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left transition w-full ${
                             isSelected
-                              ? 'bg-[#E3EEE7] text-[#33684C] font-bold'
-                              : 'text-[#5C6E5E] hover:bg-[#F6F3EC]'
+                              ? 'bg-[#E3EEE7] text-[#33684C] font-bold cursor-pointer'
+                              : isDisabledByLimit
+                              ? 'text-[#5C6E5E] opacity-45 cursor-not-allowed'
+                              : 'text-[#5C6E5E] hover:bg-[#F6F3EC] cursor-pointer'
                           }`}
                         >
                           <div
@@ -616,7 +643,12 @@ export const PhotographerProfileModal: React.FC<PhotographerProfileModalProps> =
               <input
                 id="input-manual-genre"
                 type="text"
-                placeholder="Manually add category/specialty (e.g. Lookbook, Drone, Beverage)..."
+                disabled={specialties.length >= MAX_SPECIALTIES}
+                placeholder={
+                  specialties.length >= MAX_SPECIALTIES
+                    ? `Max ${MAX_SPECIALTIES} categories selected — remove one to add another`
+                    : 'Manually add category/specialty (e.g. Lookbook, Drone, Beverage)...'
+                }
                 value={customSpecialtyInput}
                 onChange={(e) => setCustomSpecialtyInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -625,13 +657,14 @@ export const PhotographerProfileModal: React.FC<PhotographerProfileModalProps> =
                     handleAddCustomSpecialty();
                   }
                 }}
-                className="flex-1 bg-[#F6F3EC] border border-[#E3EEE7] focus:border-[#33684C] rounded-xl px-3 py-2 text-xs text-[#12201A] placeholder-[#5C6E5E]/60 focus:outline-none focus:ring-1 focus:ring-[#33684C]"
+                className="flex-1 bg-[#F6F3EC] border border-[#E3EEE7] focus:border-[#33684C] disabled:opacity-55 disabled:cursor-not-allowed rounded-xl px-3 py-2 text-xs text-[#12201A] placeholder-[#5C6E5E]/60 focus:outline-none focus:ring-1 focus:ring-[#33684C]"
               />
               <button
                 id="btn-add-manual-genre"
                 type="button"
+                disabled={specialties.length >= MAX_SPECIALTIES || !customSpecialtyInput.trim()}
                 onClick={handleAddCustomSpecialty}
-                className="px-3.5 py-2 bg-[#33684C] hover:bg-[#1F4331] text-white text-xs font-bold rounded-xl transition shrink-0 shadow-xs cursor-pointer"
+                className="px-3.5 py-2 bg-[#33684C] hover:bg-[#1F4331] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl transition shrink-0 shadow-xs cursor-pointer"
               >
                 + Add
               </button>

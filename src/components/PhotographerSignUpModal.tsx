@@ -156,7 +156,7 @@ export const PhotographerSignUpModal: React.FC<PhotographerSignUpModalProps> = (
       if (selectedSpecialties.length > 1) {
         setSelectedSpecialties(selectedSpecialties.filter((s) => s !== item));
       }
-    } else {
+    } else if (selectedSpecialties.length < 4) {
       setSelectedSpecialties([...selectedSpecialties, item]);
     }
   };

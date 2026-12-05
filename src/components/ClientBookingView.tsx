@@ -243,15 +243,14 @@ export const ClientBookingView: React.FC<ClientBookingViewProps> = ({
               </div>
 
               {/* Main Headline in Baskervville (Guidelines Page 4 & 6) */}
-              <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-normal text-white tracking-tight leading-[1.14] mb-3 font-headline">
-                <span>Stop asking</span><br />
-                <span>photographers,</span><br />
-                <span>are you <span className="italic text-[#FFDF70] font-normal">free?</span></span>
+              <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-normal text-white tracking-tight leading-[1.15] mb-3 max-w-xl font-headline">
+                Welcome to the lobby of{' '}
+                <span className="italic text-[#FFDF70] font-normal">shoot professionals.</span>
               </h1>
 
               {/* Subheadline in clean sans */}
-              <p className="text-[#E3EEE7] text-sm sm:text-base font-normal leading-relaxed mb-6 sm:mb-7 max-w-lg font-sans">
-                Check their schedule and plan your shoot with Shoot Lobby.
+              <p className="text-[#E3EEE7] text-sm sm:text-base font-normal leading-relaxed mb-6 sm:mb-7 max-w-xl font-sans">
+                Specialist photographers and videographers for your shoot category, with real-time calendars. Pick your expert and book their dates.
               </p>
 
               {/* Search / Filter Bar Card */}
@@ -744,7 +743,7 @@ export const ClientBookingView: React.FC<ClientBookingViewProps> = ({
         {/* Section Heading in Baskervville Serif */}
         <div className="mb-6 sm:mb-8">
           <h2 className="text-2xl sm:text-3xl font-normal text-[#12201A] tracking-tight font-headline">
-            Available photographers ({displayPhotographers.length})
+            Available Verified Shoot Professionals.
           </h2>
           <p className="text-xs sm:text-sm text-[#5C6E5E] mt-1 font-sans">
             Free on {formatFilterDateDisplay(selectedDate)} · {selectedShootType}
